@@ -69,6 +69,8 @@ entity vdp18_ctrl is
     access_type_o : out access_t;
     vert_active_o : out boolean;
     hor_active_o  : out boolean;
+    vert_picture_o : out boolean;  -- FES: the picture's place, blanked or not
+    hor_picture_o  : out boolean;
     irq_o         : out boolean
   );
 
@@ -100,6 +102,8 @@ architecture rtl of vdp18_ctrl is
   signal vert_active_q,
          hor_active_q      : boolean;
   signal sprite_active_q   : boolean;
+  signal vert_picture_q,
+         hor_picture_q     : boolean;  -- FES
   signal sprite_line_act_q : boolean;
 
 begin
@@ -360,6 +364,37 @@ begin
   --
   -----------------------------------------------------------------------------
 
+
+  -----------------------------------------------------------------------------
+  -- FES: The picture without the border, 256 x 192. The active flags above end
+  -- it early in text mode and stop altogether while a program blanks the
+  -- display, which leaves the scaler without a picture.
+  -----------------------------------------------------------------------------
+  picture: process (clk_i, reset_i)
+  begin
+    if reset_i then
+      vert_picture_q <= false;
+      hor_picture_q  <= false;
+    elsif clk_i'event and clk_i = '1' then
+      if clk_en_5m37_i then
+        if vert_inc_i then
+          if num_line_i = -1 then
+            vert_picture_q <= true;
+          elsif num_line_i = 191 then
+            vert_picture_q <= false;
+          end if;
+        end if;
+        if num_pix_i = -1 then
+          hor_picture_q <= true;
+        elsif num_pix_i = 255 then
+          hor_picture_q <= false;
+        end if;
+      end if;
+    end if;
+  end process picture;
+
+  vert_picture_o <= vert_picture_q;
+  hor_picture_o  <= hor_picture_q;
 
   -----------------------------------------------------------------------------
   -- Ouput mapping

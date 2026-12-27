@@ -248,7 +248,7 @@ begin
   -----------------------------------------------------------------------------
   -- Reset generation
   -----------------------------------------------------------------------------
-  por_b : work.cv_por
+  por_b : entity work.cv_por  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       clk_i   => clk_i,
       por_n_o => por_n_s
@@ -259,7 +259,7 @@ begin
   -----------------------------------------------------------------------------
   -- Clock generation
   -----------------------------------------------------------------------------
-  clock_b : work.cv_clock
+  clock_b : entity work.cv_clock  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       clk_i         => clk_i,
       clk_en_10m7_i => clk_en_10m7_i,
@@ -275,7 +275,7 @@ begin
   -----------------------------------------------------------------------------
   -- T80 CPU
   -----------------------------------------------------------------------------
-  t80a_b : work.T80pa
+  t80a_b : entity work.T80pa  -- FES: direct instantiation names entity (Quartus Pro)
     generic map (
       Mode       => 0
     )
@@ -392,12 +392,14 @@ begin
   -- Purpose:
   --   Implements flip-flop U8A which asserts a wait states controlled by M1.
   --
-  m1_wait: process (clk_i, reset_n_s, m1_n_s)
+  -- FES: cleared with the clock, not asynchronously by M1, which is logic of
+  -- the same clock. The CPU looks at WAIT only on its enables, 6 clocks apart.
+  m1_wait: process (clk_i)
   begin
-    if reset_n_s = '0' or m1_n_s = '1' then
-      m1_wait_q   <= '0';
-    elsif clk_i'event and clk_i = '1' then
-      if clk_en_3m58_p_s = '1' then
+    if clk_i'event and clk_i = '1' then
+      if reset_n_s = '0' or m1_n_s = '1' then
+        m1_wait_q <= '0';
+      elsif clk_en_3m58_p_s = '1' then
         m1_wait_q <= not m1_wait_q;
       end if;
     end if;
@@ -412,7 +414,7 @@ begin
   -----------------------------------------------------------------------------
   -- TMS9928A Video Display Processor
   -----------------------------------------------------------------------------
-  vdp18_b : work.vdp18_core
+  vdp18_b : entity work.vdp18_core  -- FES: direct instantiation names entity (Quartus Pro)
     generic map (
       is_pal_g      => is_pal_g,
       compat_rgb_g  => compat_rgb_g
@@ -450,7 +452,7 @@ begin
     );
 
 
-  psg_a: work.ym2149_audio
+  psg_a: entity work.ym2149_audio  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
 		clk_i       => clk_i,
 		en_clk_psg_i=> clk_en_3m58_p_s,
@@ -474,7 +476,7 @@ begin
   -----------------------------------------------------------------------------
   -- SN76489 Programmable Sound Generator
   -----------------------------------------------------------------------------
-  psg_b : work.sn76489_audio
+  psg_b : entity work.sn76489_audio  -- FES: direct instantiation names entity (Quartus Pro)
     generic map (
       FAST_IO_G          => '0',
 		MIN_PERIOD_CNT_G   => 17
@@ -498,7 +500,7 @@ begin
   -----------------------------------------------------------------------------
   -- Controller ports
   -----------------------------------------------------------------------------
-  ctrl_b : work.cv_ctrl
+  ctrl_b : entity work.cv_ctrl  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       clk_i           => clk_i,
       clk_en_3m58_i   => clk_en_3m58_p_s,
@@ -528,7 +530,7 @@ begin
   -----------------------------------------------------------------------------
   -- Address decoder
   -----------------------------------------------------------------------------
-  addr_dec_b : work.cv_addr_dec
+  addr_dec_b : entity work.cv_addr_dec  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       clk_i           => clk_i,
       reset_n_i       => reset_n_i,
@@ -585,7 +587,7 @@ begin
     else joy1_i(2) & joy1_i(3) & joy0_i(5) & joy0_i(4) & joy0_i(0) & joy0_i(1) & joy0_i(2) & joy0_i(3) when a_s(0) = '0'
     else "111" & reset_n_i & joy1_i(5) & joy1_i(4) & joy1_i(0) & joy1_i(1);
 
-  bus_mux_b : work.cv_bus_mux
+  bus_mux_b : entity work.cv_bus_mux  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       bios_rom_ce_n_i => bios_rom_ce_n_s,
       ram_ce_n_i      => ram_ce_n_s,

@@ -116,7 +116,7 @@ begin
 
 	BUSAK_n <= BUSAK;
 
-	u0 : work.T80
+	u0 : entity work.T80  -- FES: direct instantiation names entity (Quartus Pro)
 		generic map(
 			Mode    => Mode,
 			IOWait  => 1

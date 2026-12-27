@@ -30,65 +30,50 @@ assign {UART_RTS, UART_TXD, UART_DTR} = 0;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign {DDRAM_CLK, DDRAM_BURSTCNT, DDRAM_ADDR, DDRAM_DIN, DDRAM_BE, DDRAM_RD, DDRAM_WE} = 0;
  
-assign LED_USER   = ioctl_download | ss_busy;
+assign LED_USER   = ioctl_download;
 assign LED_DISK   = 0;
 assign LED_POWER  = 0;
 assign BUTTONS    = 0;
 assign VGA_SCALER = 0;
 assign VGA_DISABLE= 0;
-assign HDMI_FREEZE= ss_frz;
+assign HDMI_FREEZE= 0;
+assign HDMI_BLACKOUT = 0;
+assign HDMI_BOB_DEINT = 0;
 
-wire [1:0] ar = status[2:1];
-wire vga_de;
-reg  en216p;
-always @(posedge CLK_VIDEO) en216p <= ((HDMI_WIDTH == 1920) && (HDMI_HEIGHT == 1080) && !forced_scandoubler && !scale);
+// FES: declared before their first use, as Quartus Pro requires.
+wire [127:0] status;
+wire         ioctl_download;
+wire         sdram_ready;
+wire [13:0]  audio;
+wire         hblank, vblank;
+wire         hsync, vsync;
+wire [7:0]   R,G,B;
+reg          sg1000 = 0;
+reg          extram = 0;
 
-video_freak video_freak
-(
-	.*,
-	.VGA_DE_IN(vga_de),
-	.ARX((!ar) ? 12'd4 : (ar - 1'd1)),
-	.ARY((!ar) ? 12'd3 : 12'd0),
-	.CROP_SIZE(en216p ? 10'd216 : 10'd0),
-	.CROP_OFF(0),
-	.SCALE(status[11:10])
-);
+// FES: the ratio goes straight to the shell, with no video_freak (crop and
+// scale). Full Screen is a zero ratio, as upstream's.
+assign VIDEO_ARX = status[1] ? 13'd0 : 13'd4;
+assign VIDEO_ARY = status[1] ? 13'd0 : 13'd3;
 
 `include "build_id.v" 
 parameter CONF_STR = {
 	"Coleco;;",
 	"-;",
-	"F,COLBINROM;",
-	"F,SG,Load SG-1000;",
+	"F1,COLBINROM,Load ColecoVision;", // FES: numbered; the BIOS is boot.rom, index 0
+	"F2,SG,Load SG-1000;",
 	"-;",
-	"O12,Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
-	"O79,Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%;",
-	"-;",
+	"O1,Aspect ratio,Original,Full Screen;", // FES: no ARC, scale or effects; FES places the picture
 	"O6,Border,No,Yes;",
-	"OAB,Scale,Normal,V-Integer,Narrower HV-Integer,Wider HV-Integer;",
 	"-;",
 	"O3,Joysticks swap,No,Yes;",
 	"-;",
 	"O45,RAM Size,1KB,8KB,SGM;",
 	"-;",
-	"S0,SST,Savestate file;",
-	"OCE,Savestate slot,1,2,3,4,5,6,7,8;",
-	"RF,Save state (Shift+F1-F8);",
-	"RG,Load state (F1-F8);",
-	"-;",
-	"R0,Reset;",
-	"J1,Fire 1,Fire 2,*,#,0,1,2,3,4,5,6,7,8,9,Purple Tr,Blue Tr,Savestates;",
-	"I,",
-	"Slot=LEFT/RIGHT  Save=DOWN  Load=UP,",
-	"Slot 1,","Slot 2,","Slot 3,","Slot 4,","Slot 5,","Slot 6,","Slot 7,","Slot 8,",
-	"Saved to slot 1,","Loaded slot 1,",
-	"Saved to slot 2,","Loaded slot 2,",
-	"Saved to slot 3,","Loaded slot 3,",
-	"Saved to slot 4,","Loaded slot 4,",
-	"Saved to slot 5,","Loaded slot 5,",
-	"Saved to slot 6,","Loaded slot 6,",
-	"Saved to slot 7,","Loaded slot 7,",
-	"Saved to slot 8,","Loaded slot 8;",
+	"R0,Reset;", // FES: no save states, which need the menu FES replaces
+	// FES: a pad with sticks has a control for each of these; jn gives the defaults.
+	"J1,Fire 1,Fire 2,*,#,0,1,2,3,4,5,6,7,8,9,Purple Tr,Blue Tr;",
+	"jn,A,B,Select,Start,R3,X,Y,L,R,L2,R2,RS Up,RS Right,RS Down,RS Left,L3;",
 	"V,v",`BUILD_DATE
 };
 
@@ -111,20 +96,17 @@ always @(posedge clk_sys) begin
 	reg [2:0] div;
 
 	div <= div+1'd1;
-	ce_10m7 <= !div[1:0] & ~ss_frz;
-	ce_5m3  <= !div[2:0] & ~ss_frz;
+	ce_10m7 <= !div[1:0];
+	ce_5m3  <= !div[2:0];
 end
 
 /////////////////  HPS  ///////////////////////////
 
-wire [127:0] status;
 wire   [1:0] buttons;
-
-wire [127:0] status_in = {status[127:15], ss_slot, status[11:0]};
 
 wire [31:0] joy0, joy1;
 
-wire        ioctl_download;
+wire [15:0] stick0, stick1; // FES: left stick, {Y, X}, down and right positive
 wire  [7:0] ioctl_index;
 wire        ioctl_wr;
 wire [24:0] ioctl_addr;
@@ -133,19 +115,6 @@ wire        forced_scandoubler;
 wire [21:0] gamma_bus;
 wire [10:0] ps2_key;
 
-wire [31:0] sd_lba[1];
-wire  [5:0] sd_blk_cnt[1];
-wire        sd_rd;
-wire        sd_wr;
-wire        sd_ack;
-wire [13:0] sd_buff_addr;
-wire  [7:0] sd_buff_dout;
-wire  [7:0] sd_buff_din[1];
-wire        sd_buff_wr;
-wire        img_mounted;
-wire        img_readonly;
-wire [63:0] img_size;
- 
 hps_io #(.CONF_STR(CONF_STR)) hps_io
 (
 	.clk_sys(clk_sys),
@@ -153,10 +122,6 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 
 	.buttons(buttons),
 	.status(status),
-	.status_in(status_in),
-	.status_set(ss_status_upd),
-	.info_req(ss_info_req),
-	.info(ss_info),
 	.forced_scandoubler(forced_scandoubler),
 	.gamma_bus(gamma_bus),
 
@@ -165,24 +130,13 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
 	.ioctl_wr(ioctl_wr),
 	.ioctl_addr(ioctl_addr),
 	.ioctl_dout(ioctl_dout),
+	.ioctl_wait(cart_download & ~sdram_ready), // FES: FES sends a file faster than the SDRAM takes bytes
 
 	.joystick_0(joy0),
 	.joystick_1(joy1),
-	.ps2_key(ps2_key),
-
-	.img_mounted(img_mounted),
-	.img_readonly(img_readonly),
-	.img_size(img_size),
-
-	.sd_lba(sd_lba),
-	.sd_blk_cnt(sd_blk_cnt),
-	.sd_rd(sd_rd),
-	.sd_wr(sd_wr),
-	.sd_ack(sd_ack),
-	.sd_buff_addr(sd_buff_addr),
-	.sd_buff_dout(sd_buff_dout),
-	.sd_buff_din(sd_buff_din),
-	.sd_buff_wr(sd_buff_wr)
+	.joystick_l_analog_0(stick0),
+	.joystick_l_analog_1(stick1),
+	.ps2_key(ps2_key)
 );
 
 // P1 keyboard-to-keypad decode
@@ -237,15 +191,23 @@ end
 
 wire reset = RESET | status[0] | buttons[1] | ioctl_download;
 
+// FES: index 0 is boot.rom, the user's own 8 KB BIOS. Any other file is a cartridge.
+wire boot_download = ioctl_download & ~|ioctl_index;
+wire cart_download = ioctl_download &  |ioctl_index;
+wire cart_wr       = ioctl_wr & cart_download;
+
 /////////////////  Memory  ////////////////////////
 
 wire [12:0] bios_a;
 wire  [7:0] bios_d;
 
-spram #(13,8,"rtl/bios.mif") rom
+// FES: loaded at launch. Upstream builds Coleco's BIOS into the core.
+spram #(13,8) rom
 (
 	.clock(clk_sys),
-	.address(bios_a),
+	.address(boot_download ? ioctl_addr[12:0] : bios_a),
+	.data(ioctl_dout),
+	.wren(boot_download & ioctl_wr & ~|ioctl_addr[24:13]),
 	.q(bios_d)
 );
 
@@ -254,20 +216,18 @@ wire        ram_we_n, ram_ce_n;
 wire  [7:0] ram_di;
 wire  [7:0] ram_do;
 
-wire [14:0] ram_a_cpu = (extram)            ? cpu_ram_a       :
+wire [14:0] ram_a = (extram)            ? cpu_ram_a       :
                         (status[5:4] == 1)  ? cpu_ram_a[12:0] :
                         (status[5:4] == 0)  ? cpu_ram_a[9:0]  :
                         (sg1000)            ? cpu_ram_a[12:0] :
                                               cpu_ram_a;
 
-wire [14:0] ram_a = ss_ram_sel ? ss_ram_a : ram_a_cpu;
-
 spram #(15) ram
 (
 	.clock(clk_sys),
 	.address(ram_a),
-	.wren(ss_ram_sel ? (sd_buff_wr & ss_loading) : (ce_10m7 & ~(ram_we_n | ram_ce_n))),
-	.data(ss_ram_sel ? sd_buff_dout : ram_do),
+	.wren(ce_10m7 & ~(ram_we_n | ram_ce_n)),
+	.data(ram_do),
 	.q(ram_di)
 );
 
@@ -279,9 +239,9 @@ wire  [7:0] vram_do;
 spram #(14) vram
 (
 	.clock(clk_sys),
-	.address(ss_vram_sel ? ss_vram_a : vram_a),
-	.wren(ss_vram_sel ? (sd_buff_wr & ss_loading) : vram_we),
-	.data(ss_vram_sel ? sd_buff_dout : vram_do),
+	.address(vram_a),
+	.wren(vram_we),
+	.data(vram_do),
 	.q(vram_di)
 );
 
@@ -290,24 +250,9 @@ wire  [7:0] cart_d;
 wire        cart_rd;
 
 reg [5:0] cart_pages;
-always @(posedge clk_sys) if(ioctl_wr) cart_pages <= ioctl_addr[19:14];
+always @(posedge clk_sys) if(cart_wr) cart_pages <= ioctl_addr[19:14];
 
-reg [31:0] rom_sum;
-reg [24:0] rom_len;
-always @(posedge clk_sys) begin
-	if(ioctl_wr) begin
-		if(!ioctl_addr) begin
-			rom_sum <= ioctl_dout;
-			rom_len <= 1;
-		end
-		else begin
-			rom_sum <= {rom_sum[30:0], rom_sum[31]} + ioctl_dout;
-			rom_len <= ioctl_addr + 1'd1;
-		end
-	end
-end
-
-assign SDRAM_CLK = ~clk_sys;
+// FES: rtl/sdram.sv forwards SDRAM_CLK, the inverted clk_sys.
 sdram sdram
 (
 	.*,
@@ -315,18 +260,16 @@ sdram sdram
 	.clk(clk_sys),
 
    .wtbt(0),
-   .addr(ioctl_download ? ioctl_addr : cart_a),
+   .addr(cart_download ? ioctl_addr : cart_a),
    .rd(cart_rd),
    .dout(cart_d),
    .din(ioctl_dout),
-   .we(ioctl_wr),
-   .ready()
+   .we(cart_wr),
+   .ready(sdram_ready)
 );
 
-reg sg1000 = 0;
-reg extram = 0;
 always @(posedge clk_sys) begin
-	if(ioctl_wr) begin
+	if(cart_wr) begin
 		if(!ioctl_addr) begin
 			extram <= 0;
 			sg1000 <= (ioctl_index[4:0] == 2);
@@ -338,7 +281,6 @@ end
 
 ////////////////  Console  ////////////////////////
 
-wire [13:0] audio;
 assign AUDIO_L = {1'b0,audio,1'b0};
 assign AUDIO_R = {1'b0,audio,1'b0};
 assign AUDIO_S = 0;
@@ -356,13 +298,15 @@ wire [1:0] ctrl_p7 = 2'b11;
 wire [1:0] ctrl_p8;
 wire [1:0] ctrl_p9 = 2'b11;
 
-wire [7:0] R,G,B;
-wire hblank, vblank;
-wire hsync, vsync;
-
-wire [31:0] joy0_m = joy0[20] ? 32'd0 : joy0;
-wire [31:0] joy1_m = joy1[20] ? 32'd0 : joy1;
-wire [31:0] joy_ss = (joy0[20] ? joy0 : 32'd0) | (joy1[20] ? joy1 : 32'd0);
+// FES: the pad's left stick pushes the D-pad's directions past half way. The core
+// asks for a pad with sticks to have buttons enough for the keypad, and FES then
+// leaves the left stick to it. An opposite direction of the D-pad wins.
+function [3:0] stick_dir(input [15:0] stick, input [3:0] pad); // {up, down, left, right}
+	stick_dir = pad | {$signed(stick[15:8]) < -8'sd63 & ~pad[2], $signed(stick[15:8]) > 8'sd63 & ~pad[3],
+	                   $signed(stick[7:0])  < -8'sd63 & ~pad[0], $signed(stick[7:0])  > 8'sd63 & ~pad[1]};
+endfunction
+wire [31:0] joy0_m = {joy0[31:4], stick_dir(stick0, joy0[3:0])};
+wire [31:0] joy1_m = {joy1[31:4], stick_dir(stick1, joy1[3:0])};
 
 wire [31:0] joya = status[3] ? joy1_m : joy0_m;
 wire [31:0] joyb = status[3] ? joy0_m : joy1_m;
@@ -407,16 +351,6 @@ cv_console console
 	.cart_d_i(cart_d),
 	.cart_rd(cart_rd),
 
-	.ss_frz_i(ss_frz),
-	.ss_wr_i(ss_reg_wr),
-	.ss_a_i(sd_buff_addr[7:0]),
-	.ss_d_i(sd_buff_dout),
-	.ss_d_o(ss_reg_dout),
-	.ss_cpuset_i(ss_cpuset),
-	.ss_cpu_cen_p_i(ss_cen_p),
-	.ss_cpu_cen_n_i(ss_cen_n),
-	.ss_bnd_o(ss_bnd),
-
 	.border_i(status[6]),
 	.rgb_r_o(R),
 	.rgb_g_o(G),
@@ -430,10 +364,7 @@ cv_console console
 );
 
 assign VGA_F1 = 0;
-assign VGA_SL = sl[1:0];
-
-wire [2:0] scale = status[9:7];
-wire [2:0] sl = scale ? scale - 1'd1 : 3'd0;
+assign VGA_SL = 2'd0; // FES: no scanline effect
 
 reg hs_o, vs_o;
 always @(posedge CLK_VIDEO) begin
@@ -441,117 +372,24 @@ always @(posedge CLK_VIDEO) begin
 	if(~hs_o & ~hsync) vs_o <= ~vsync;
 end
 
-video_mixer #(.LINE_LENGTH(290), .GAMMA(1)) video_mixer
-(
-	.*,
-
-	.ce_pix(ce_5m3),
-	.freeze_sync(),
-
-	.scandoubler(scale || forced_scandoubler),
-	.hq2x(scale==1),
-
-	.VGA_DE(vga_de),
-	.R(R),
-	.G(G),
-	.B(B),
-
-	// Positive pulses.
-	.HSync(hs_o),
-	.VSync(vs_o),
-	.HBlank(hblank),
-	.VBlank(vblank)
-);
-
-wire        ss_bnd;
-wire  [7:0] ss_reg_dout;
-wire        ss_frz;
-wire        ss_busy;
-wire        ss_loading;
-wire        ss_reg_wr;
-wire        ss_cpuset;
-wire        ss_cen_p;
-wire        ss_cen_n;
-wire        ss_ram_sel;
-wire        ss_vram_sel;
-wire [14:0] ss_ram_a;
-wire [13:0] ss_vram_a;
-
-reg         ss_mounted = 0;
-always @(posedge clk_sys) if(img_mounted) ss_mounted <= |img_size;
-
-wire       ss_key_save, ss_key_load, ss_info_req, ss_status_upd;
-wire [2:0] ss_slot;
-wire [7:0] ss_info;
-
-savestate_keys savestate_keys
-(
-	.clk(clk_sys),
-	.enable(~OSD_STATUS),
-	.ps2_key(ps2_key),
-	.joy_ss(joy_ss[20]),
-	.joy_right(joy_ss[0]),
-	.joy_left(joy_ss[1]),
-	.joy_down(joy_ss[2]),
-	.joy_up(joy_ss[3]),
-	.menu_slot(status[14:12]),
-	.osd_save(status[15]),
-	.osd_load(status[16]),
-	.save(ss_key_save),
-	.load(ss_key_load),
-	.slot(ss_slot),
-	.info_req(ss_info_req),
-	.info(ss_info),
-	.status_update(ss_status_upd)
-);
-
-savestate savestate
-(
-	.clk(clk_sys),
-	.reset(reset),
-
-	.save_req(ss_key_save),
-	.load_req(ss_key_load),
-	.slot(ss_slot),
-	.mounted(ss_mounted),
-	.readonly(img_readonly),
-
-	.bnd(ss_bnd),
-	.frz(ss_frz),
-	.cpuset(ss_cpuset),
-	.cen_p(ss_cen_p),
-	.cen_n(ss_cen_n),
-	.busy(ss_busy),
-	.loading(ss_loading),
-
-	.rom_sum(rom_sum),
-	.rom_len(rom_len),
-	.cart_pages(cart_pages),
-	.sg1000(sg1000),
-	.extram(extram),
-	.ram_size(status[5:4]),
-
-	.reg_wr(ss_reg_wr),
-	.reg_dout(ss_reg_dout),
-
-	.ram_sel(ss_ram_sel),
-	.vram_sel(ss_vram_sel),
-	.ram_a(ss_ram_a),
-	.vram_a(ss_vram_a),
-	.ram_di(ram_di),
-	.vram_di(vram_di),
-
-	.sd_lba(sd_lba[0]),
-	.sd_rd(sd_rd),
-	.sd_wr(sd_wr),
-	.sd_ack(sd_ack),
-	.sd_buff_addr(sd_buff_addr),
-	.sd_buff_dout(sd_buff_dout),
-	.sd_buff_din(sd_buff_din[0]),
-	.sd_buff_wr(sd_buff_wr)
-);
-
-assign sd_blk_cnt[0] = 0;
+// FES: the native picture, registered on its pixel enable, in place of
+// video_mixer. The enable is a one-clock pulse on CLK_VIDEO, so CE_PIXEL
+// follows it a clock later with the pixel it marks.
+reg        vid_ce = 0;
+reg [23:0] vid_rgb;
+reg        vid_hs, vid_vs, vid_de;
+always @(posedge CLK_VIDEO) begin
+	vid_ce <= ce_5m3;
+	if (ce_5m3) begin
+		vid_rgb <= {R, G, B};
+		vid_hs  <= hs_o;
+		vid_vs  <= vs_o;
+		vid_de  <= ~(hblank | vblank);
+	end
+end
+assign CE_PIXEL = vid_ce;
+assign {VGA_R, VGA_G, VGA_B} = vid_rgb;
+assign {VGA_HS, VGA_VS, VGA_DE} = {vid_hs, vid_vs, vid_de};
 
 ////////////////  Control  ////////////////////////
 
@@ -561,7 +399,9 @@ wire [19:0] joyb_kb = joyb | {2'b0, kb2_keys[9:0], kb2_keys[11], kb2_keys[10], 6
 
 wire [0:19] keypad0 = {joya_kb[8],joya_kb[9],joya_kb[10],joya_kb[11],joya_kb[12],joya_kb[13],joya_kb[14],joya_kb[15],joya_kb[16],joya_kb[17],joya_kb[6],joya_kb[7],joya_kb[18],joya_kb[19],joya_kb[3],joya_kb[2],joya_kb[1],joya_kb[0],joya_kb[4],joya_kb[5]};
 wire [0:19] keypad1 = {joyb_kb[8],joyb_kb[9],joyb_kb[10],joyb_kb[11],joyb_kb[12],joyb_kb[13],joyb_kb[14],joyb_kb[15],joyb_kb[16],joyb_kb[17],joyb_kb[6],joyb_kb[7],joyb_kb[18],joyb_kb[19],joyb_kb[3],joyb_kb[2],joyb_kb[1],joyb_kb[0],joyb_kb[4],joyb_kb[5]};
-wire [0:19] keypad[2] = '{keypad0,keypad1};
+wire [0:19] keypad[2]; // FES: assigned apart from the declaration
+assign keypad[0] = keypad0;
+assign keypad[1] = keypad1;
 
 reg [3:0] ctrl1[2] = '{'0,'0};
 assign {ctrl_p1[0],ctrl_p2[0],ctrl_p3[0],ctrl_p4[0]} = ctrl1[0];
