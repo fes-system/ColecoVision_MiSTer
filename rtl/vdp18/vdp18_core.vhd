@@ -150,6 +150,8 @@ architecture struct of vdp18_core is
   signal stop_sprite_s    : boolean;
   signal vert_active_s,
          hor_active_s     : boolean;
+  signal vert_picture_s,
+         hor_picture_s    : boolean;  -- FES
 
   signal rd_s,
          wr_s             : boolean;
@@ -201,7 +203,7 @@ begin
   -----------------------------------------------------------------------------
   -- Clock Generator
   -----------------------------------------------------------------------------
-  clk_gen_b : work.vdp18_clk_gen
+  clk_gen_b : entity work.vdp18_clk_gen  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       clk_i         => clk_i,
       clk_en_10m7_i => clk_en_10m7_i,
@@ -226,7 +228,7 @@ begin
   -----------------------------------------------------------------------------
   -- Horizontal and Vertical Timing Generator
   -----------------------------------------------------------------------------
-  hor_vert_b : work.vdp18_hor_vert
+  hor_vert_b : entity work.vdp18_hor_vert  -- FES: direct instantiation names entity (Quartus Pro)
     generic map (
       is_pal_g => is_pal_g
     )
@@ -258,7 +260,7 @@ begin
   -----------------------------------------------------------------------------
   -- Control Module
   -----------------------------------------------------------------------------
-  ctrl_b : work.vdp18_ctrl
+  ctrl_b : entity work.vdp18_ctrl  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       clk_i         => clk_i,
       clk_en_5m37_i => clk_en_5m37_s,
@@ -274,6 +276,8 @@ begin
       access_type_o => access_type_s,
       vert_active_o => vert_active_s,
       hor_active_o  => hor_active_s,
+      vert_picture_o => vert_picture_s,
+      hor_picture_o  => hor_picture_s,
       irq_o         => irq_s
     );
 
@@ -281,7 +285,7 @@ begin
   -----------------------------------------------------------------------------
   -- CPU I/O Module
   -----------------------------------------------------------------------------
-  cpu_io_b : work.vdp18_cpuio
+  cpu_io_b : entity work.vdp18_cpuio  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       clk_i         => clk_i,
       clk_en_10m7_i => clk_en_10m7_s,
@@ -327,7 +331,7 @@ begin
   -----------------------------------------------------------------------------
   -- VRAM Address Multiplexer
   -----------------------------------------------------------------------------
-  addr_mux_b : work.vdp18_addr_mux
+  addr_mux_b : entity work.vdp18_addr_mux  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       access_type_i => access_type_s,
       opmode_i      => opmode_s,
@@ -351,7 +355,7 @@ begin
   -----------------------------------------------------------------------------
   -- Pattern Generator
   -----------------------------------------------------------------------------
-  pattern_b : work.vdp18_pattern
+  pattern_b : entity work.vdp18_pattern  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       clk_i         => clk_i,
       clk_en_5m37_i => clk_en_5m37_s,
@@ -374,7 +378,7 @@ begin
   -----------------------------------------------------------------------------
   -- Sprite Generator
   -----------------------------------------------------------------------------
-  sprite_b : work.vdp18_sprite
+  sprite_b : entity work.vdp18_sprite  -- FES: direct instantiation names entity (Quartus Pro)
     port map (
       clk_i         => clk_i,
       clk_en_5m37_i => clk_en_5m37_s,
@@ -404,7 +408,7 @@ begin
   -----------------------------------------------------------------------------
   -- Color Multiplexer
   -----------------------------------------------------------------------------
-  col_mux_b : work.vdp18_col_mux
+  col_mux_b : entity work.vdp18_col_mux  -- FES: direct instantiation names entity (Quartus Pro)
     generic map (
       compat_rgb_g  => compat_rgb_g
     )
@@ -414,6 +418,8 @@ begin
       reset_i       => reset_s,
       vert_active_i => vert_active_s,
       hor_active_i  => hor_active_s,
+      vert_picture_i => vert_picture_s,
+      hor_picture_i  => hor_picture_s,
       border_i      => border_i,
       blank_i       => blank_s,
       hblank_i      => hblank_s,

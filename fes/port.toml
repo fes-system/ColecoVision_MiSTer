@@ -1,0 +1,65 @@
+# FES port metadata (ADR 0011). Read by the FES farm at the commit pinned in
+# fes-system/fes config/cores.toml. After a change, rerun the licence scan.
+version = 1
+core_id = "mister.colecovision"
+project = "ColecoVision"
+system = "coleco"          # FES system id, shared with native cores of the same machine
+family_id = "coleco"
+label = "ColecoVision"
+description = "ColecoVision console, which also plays SG-1000 cartridges (MiSTer port). ColecoVision games need your own console BIOS."
+core_class = "console"     # computer | console | handheld | arcade | utility
+standing = "experimental"
+upstream_repo = "https://github.com/MiSTer-devel/ColecoVision_MiSTer"
+mirror_branch = "master"
+credits = ["Sorgelig and the MiSTer-devel contributors", "Arnim Laeuger (FPGA Colecovision, vdp18)", "Daniel Wallner (T80)", "Matthew Hagerty (sn76489, ym2149)"]
+# SDRAM came with fes.mister-shell 1.1. A pad with sticks has controls enough
+# for the controller's keypad.
+interfaces = [{ id = "fes.mister-shell", major = 1, minor = 1 }, { id = "fes.gamepad.analog", major = 1, minor = 0 }]
+
+[media_profile]
+extensions = [".col", ".bin", ".rom", ".sg"]
+requires_media = true
+supports_saves = false
+
+# The menu's F1 and F2 entries (ColecoVision.sv CONF_STR), by file type.
+[[media.slots]]
+id = "cartridge"
+kind = "cartridge"
+transport = "mister-ioctl"
+target_index = 1
+required = false
+hot_swap = false
+writable = false
+extensions = [".col", ".bin", ".rom"]
+min_bytes = 1
+max_bytes = 1048576        # 64 pages of 16 KiB
+
+[[media.slots]]
+id = "sg1000_cartridge"
+kind = "cartridge"
+transport = "mister-ioctl"
+target_index = 2
+required = false
+hot_swap = false
+writable = false
+extensions = [".sg"]
+min_bytes = 1
+max_bytes = 1048576
+
+# The user's own console BIOS. An SG-1000 has none.
+[[firmware.slots]]
+id = "coleco_bios"
+required = true
+delivery = "mister-ioctl"
+when_extensions = [".col", ".bin", ".rom"]
+
+[[firmware.slots.files]]
+role = "bios"
+target_index = 0
+sizes = [8192]
+
+[presentation]
+family_label = "ColecoVision"
+
+[licence]
+default = "GPL-2.0-or-later"  # applies only to files without a header
