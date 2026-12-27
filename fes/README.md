@@ -42,7 +42,8 @@ ids, each ending with the id of the upstream commit it came from.
   with no `video_mixer` or `video_freak`. The menu loses the options that only
   drove those.
 - The picture without the border is always 256 x 192. Upstream ends it early in
-  text mode, and gives no picture at all while a program blanks the display.
+  text mode, and gives no picture at all while a program blanks the display. In
+  text mode the text keeps upstream's place, with the border on its right.
 - The system clock is 42.954545 MHz, the console's own (3.579545 MHz for the
   CPU). Upstream's 42.666 MHz is 0.67 % slow.
 - A frame has all its 262 lines (59.92 frames a second). Upstream leaves the last

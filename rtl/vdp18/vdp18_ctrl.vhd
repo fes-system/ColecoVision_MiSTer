@@ -386,7 +386,8 @@ begin
         end if;
         if num_pix_i = -1 then
           hor_picture_q <= true;
-        elsif num_pix_i = 255 then
+        elsif num_pix_i = 255 or num_pix_i = -87 then
+          -- a text line counts from -102 to 239: its -87 is where 255 would be
           hor_picture_q <= false;
         end if;
       end if;
