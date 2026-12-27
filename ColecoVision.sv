@@ -115,6 +115,10 @@ wire        forced_scandoubler;
 wire [21:0] gamma_bus;
 wire [10:0] ps2_key;
 
+// FES: index 0 is boot.rom, the user's own 8 KB BIOS. Any other file is a cartridge.
+wire boot_download = ioctl_download & ~|ioctl_index;
+wire cart_download = ioctl_download &  |ioctl_index;
+
 hps_io #(.CONF_STR(CONF_STR)) hps_io
 (
 	.clk_sys(clk_sys),
@@ -191,9 +195,6 @@ end
 
 wire reset = RESET | status[0] | buttons[1] | ioctl_download;
 
-// FES: index 0 is boot.rom, the user's own 8 KB BIOS. Any other file is a cartridge.
-wire boot_download = ioctl_download & ~|ioctl_index;
-wire cart_download = ioctl_download &  |ioctl_index;
 wire cart_wr       = ioctl_wr & cart_download;
 
 /////////////////  Memory  ////////////////////////
@@ -293,7 +294,7 @@ wire [1:0] ctrl_p2;
 wire [1:0] ctrl_p3;
 wire [1:0] ctrl_p4;
 wire [1:0] ctrl_p5;
-wire [1:0] ctrl_p6;
+logic [1:0] ctrl_p6; // FES: was a wire, which Quartus Pro refuses in always_comb
 wire [1:0] ctrl_p7 = 2'b11;
 wire [1:0] ctrl_p8;
 wire [1:0] ctrl_p9 = 2'b11;
