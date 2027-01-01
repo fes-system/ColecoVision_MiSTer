@@ -1,3 +1,20 @@
+**This is the [FES](https://github.com/fes-system/fes) version, for the DE25-Nano.** It builds the ColecoVision and SG-1000 as `mister.colecovision`, from [MiSTer-devel/ColecoVision_MiSTer](https://github.com/MiSTer-devel/ColecoVision_MiSTer). The work is on the `fes` branch.
+
+What FES changed:
+
+- **Cleaned history.** Upstream's history holds Coleco's BIOS. `master` here is the same history without them, so this is not a GitHub fork.
+- You supply the ColecoVision BIOS. Upstream builds it into the core. SG-1000 games need none.
+- A pad with two sticks has a button for every key of the hand controller ([layout](fes/README.md#changes-from-upstream)).
+- The clock is the console's own 3.579545 MHz and a frame has all 262 lines. Upstream's clock is 0.67 % slow.
+- FES scales and places the picture itself, so the menu has no scaler, crop or scandoubler options.
+- No save states: the section about them below is for MiSTer only.
+
+Every change, with its reason, is in [fes/README.md](fes/README.md). Games tested on FES are listed at [fes-system.org](https://fes-system.org/cores/).
+
+The rest of this page is upstream's and describes the MiSTer build. Its installation steps and some of its features don't apply to FES.
+
+---
+
 # [ColecoVision](https://en.wikipedia.org/wiki/ColecoVision) and [Sega SG-1000](https://en.wikipedia.org/wiki/SG-1000) for [MiSTer Platform](https://github.com/MiSTer-devel/Main_MiSTer/wiki)
 
 ## General description
